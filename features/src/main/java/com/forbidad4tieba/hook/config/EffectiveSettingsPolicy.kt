@@ -18,9 +18,10 @@ import com.forbidad4tieba.hook.config.TabPreferences.readHomeTopTabDisabledKeys
 
 /** Derives runtime state without reading storage, publishing settings, or applying policy effects. */
 internal object EffectiveSettingsPolicy {
+    @Suppress("UNUSED_PARAMETER")
     fun derive(p: UserSettings, capabilities: HostCapabilities, remote: RemoteSettingsPolicy): SettingsEvaluation {
-        val restrictedUnlocked =
-            AccountPreferences.RESTRICTED_FEATURES_UNLOCKED.read(p) && !remote.restrictedFeaturesLocked
+        // [FA4TB-PATCH] 解锁：不再依赖用户 pref 与远端锁
+        val restrictedUnlocked = true
 
         fun featureBoolean(setting: BooleanPreference): Boolean =
             setting.read(p) && capabilities.isAvailable(setting.key)

@@ -20,16 +20,14 @@ object RemoteEnvironmentState {
     @Volatile private var environmentWarningDialogActive: Boolean = false
 
     internal fun initialize(context: Context, localPrefs: SharedPreferences) {
-        restrictedFeatureUnlockBlockedByRemote = REMOTE_RESTRICTED_FEATURES_LOCK_ACTIVE.read(ConfigManager.getModuleStatePrefs(context))
         environmentWarningDialogActive = REMOTE_ENVIRONMENT_WARNING_DIALOG_ACTIVE.read(ConfigManager.getModuleStatePrefs(context))
-        if (restrictedFeatureUnlockBlockedByRemote && AccountPreferences.RESTRICTED_FEATURES_UNLOCKED.read(localPrefs)) {
-            localPrefs.edit().putBoolean(KEY_RESTRICTED_FEATURES_UNLOCKED, false).apply()
-        }
+        // [FA4TB-PATCH] 解锁：忽略远端锁，且不回写用户 pref
+        restrictedFeatureUnlockBlockedByRemote = false
     }
 
+    // [FA4TB-PATCH] 解锁：恒为已解锁，不再读用户 pref
     fun isRestrictedFeaturesUnlocked(context: Context): Boolean {
-        return AccountPreferences.RESTRICTED_FEATURES_UNLOCKED.read(ConfigManager.getPrefs(context)) &&
-            !isRestrictedFeatureUnlockBlocked(context)
+        return true
     }
 
     fun setRestrictedFeaturesUnlocked(context: Context, unlocked: Boolean) {
@@ -40,9 +38,9 @@ object RemoteEnvironmentState {
             .apply()
     }
 
+    // [FA4TB-PATCH] 解锁：恒不锁定
     fun isRestrictedFeatureUnlockBlocked(context: Context): Boolean {
-        if (restrictedFeatureUnlockBlockedByRemote) return true
-        return REMOTE_RESTRICTED_FEATURES_LOCK_ACTIVE.read(ConfigManager.getModuleStatePrefs(context))
+        return false
     }
 
     fun isEnvironmentWarningAcknowledged(context: Context): Boolean {
@@ -85,6 +83,7 @@ object RemoteEnvironmentState {
         return shouldShowEnvironmentWarningDialog(context)
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun applyRemoteEnvironmentControls(
         context: Context,
         showWarningDialog: Boolean,
@@ -93,15 +92,13 @@ object RemoteEnvironmentState {
         val appCtx = context.applicationContext ?: context
         ConfigManager.getModuleStatePrefs(appCtx).edit()
             .putBoolean(KEY_REMOTE_ENVIRONMENT_WARNING_DIALOG_ACTIVE, showWarningDialog)
-            .putBoolean(KEY_REMOTE_RESTRICTED_FEATURES_LOCK_ACTIVE, lockHiddenFeatures)
+            // [FA4TB-PATCH] 解锁：远端锁一律不落盘
+            .putBoolean(KEY_REMOTE_RESTRICTED_FEATURES_LOCK_ACTIVE, false)
             .apply()
 
-        val p = ConfigManager.getPrefs(appCtx)
         environmentWarningDialogActive = showWarningDialog
-        restrictedFeatureUnlockBlockedByRemote = lockHiddenFeatures
-        if (lockHiddenFeatures && AccountPreferences.RESTRICTED_FEATURES_UNLOCKED.read(p)) {
-            p.edit().putBoolean(KEY_RESTRICTED_FEATURES_UNLOCKED, false).apply()
-        }
+        // [FA4TB-PATCH] 解锁：远端锁一律不生效
+        restrictedFeatureUnlockBlockedByRemote = false
         ConfigManager.refreshRuntimeSettings(appCtx)
     }
 
